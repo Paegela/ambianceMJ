@@ -51,6 +51,14 @@ a{color:var(--acc)}
 <div id="keymsg"></div>
 <small style="margin-top:8px">Comment obtenir une clé : console.cloud.google.com → créer un projet → activer « YouTube Data API v3 » → Identifiants → Créer une clé API. La clé reste uniquement dans ce navigateur, sur cet appareil.</small>
 </div>
+<div class="key">
+<small>Clé API Gemini (analyse de sens, sans mots-clés). Laissez vide pour rester sur la détection par mots-clés.</small>
+<input type="text" id="geminikey" placeholder="Collez votre clé Gemini ici">
+<div id="geminimsg"></div>
+<small style="margin-top:8px">Comment obtenir une clé, gratuite : aistudio.google.com/apikey → Create API key. Pas besoin d'activer quoi que ce soit ni de certificat, ça prend une minute.</small>
+<small style="margin-top:8px">Modèle (à ajuster seulement si une erreur de modèle apparaît ci-dessus) :</small>
+<input type="text" id="geminimodel" placeholder="gemini-2.0-flash" value="gemini-2.0-flash">
+</div>
 <div class="bar">
 <button class="main" id="go">🎙️ Démarrer l’écoute</button>
 <button id="stop">⏹ Silence</button>
@@ -160,6 +168,35 @@ let apiKey=localStorage.getItem("ambmj-key")||"";
 $("apikey").value=apiKey;
 function keymsg(t,ok){$("keymsg").innerHTML=t?`<div class="${ok?"ok":"warn"}">${t}</div>`:""}
 $("apikey").onchange=e=>{apiKey=e.target.value.trim();localStorage.setItem("ambmj-key",apiKey);keymsg("")};
+let geminiKey=localStorage.getItem("ambmj-gkey")||"";
+let geminiModel=localStorage.getItem("ambmj-gmodel")||"gemini-2.0-flash";
+$("geminikey").value=geminiKey;$("geminimodel").value=geminiModel;
+function geminimsg(t,ok){$("geminimsg").innerHTML=t?`<div class="${ok?"ok":"warn"}">${t}</div>`:""}
+$("geminikey").onchange=e=>{geminiKey=e.target.value.trim();localStorage.setItem("ambmj-gkey",geminiKey);geminimsg("")};
+$("geminimodel").onchange=e=>{geminiModel=e.target.value.trim()||"gemini-2.0-flash";localStorage.setItem("ambmj-gmodel",geminiModel)};
+let transcriptBuf=[];
+async function aiDecide(){
+ const now=Date.now();
+ transcriptBuf=transcriptBuf.filter(x=>now-x.t<90000);
+ const text=transcriptBuf.map(x=>x.txt).join(" ").trim();
+ if(!text)return;
+ const cats=S.map(s=>s.id+" — "+s.n+" (ex: "+s.k.split(",").slice(0,5).join(",")+")").join("\n");
+ const ids=S.map(s=>s.id).join(", ");
+ const prompt="Tu choisis la musique d'ambiance d'une partie de jeu de rôle (THE HEIST) à partir de ce que dit le maître du jeu.\nCatégories possibles :\n"+cats+"\naucun — aucune ambiance particulière ne ressort, garder la musique actuelle\n\nDernières phrases prononcées à table :\n\"\"\""+text+"\"\"\"\n\nRéponds uniquement par un seul mot parmi : "+ids+", aucun. Aucune explication, aucune ponctuation.";
+ $("live").textContent="🤖 Analyse de la scène…";
+ try{
+  const r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(geminiModel)+":generateContent?key="+encodeURIComponent(geminiKey),{
+   method:"POST",headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{temperature:0,maxOutputTokens:10}})
+  });
+  const d=await r.json();
+  if(d.error)throw new Error(d.error.message||"Erreur API Gemini");
+  const raw=(d.candidates&&d.candidates[0]&&d.candidates[0].content&&d.candidates[0].content.parts&&d.candidates[0].content.parts[0]&&d.candidates[0].content.parts[0].text)||"";
+  const out=raw.trim().toLowerCase().replace(/[^a-z]/g,"");
+  geminimsg("Analyse de sens active.",true);
+  if(out&&out!=="aucun"&&byId[out]&&(!cur||cur.id!==out)&&now-lastSwitch>4000)play(out);
+ }catch(e){geminimsg("Analyse IA indisponible ("+e.message+") — bascule sur les mots-clés.",false);decide({})}
+}
 function parseISODuration(s){
  const m=(s||"").match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);
  if(!m)return 0;
@@ -252,18 +289,20 @@ function decide(extra){
  const cs=cur?(tot[cur.id]||0):0;
  if((!cur||best!==cur.id)&&bs>cs&&now-lastSwitch>4000)play(best);
 }
-setInterval(()=>{if($("auto").checked)decide({})},60000);
+setInterval(()=>{if(!$("auto").checked)return;if(geminiKey)aiDecide();else decide({})},60000);
 function feed(txt,final){
  const h=hits(txt);
  if(final){
-  const now=Date.now();for(const id in h)win.push({t:now,id,w:h[id]});
+  const now=Date.now();
+  transcriptBuf.push({t:now,txt});
+  for(const id in h)win.push({t:now,id,w:h[id]});
   const tags=Object.keys(h).map(id=>byId[id].e+" "+byId[id].n).join(", ");
   const d=document.createElement("div");
   d.innerHTML="";d.textContent=txt+(tags?"  → ":"");
   if(tags){const s=document.createElement("span");s.className="tag";s.textContent=tags;d.appendChild(s)}
   $("log").prepend(d);$("live").textContent="…";
-  decide({});
- }else{$("live").textContent="🎙️ "+txt;decide(h)}
+  if(!geminiKey)decide({});
+ }else{$("live").textContent="🎙️ "+txt;if(!geminiKey)decide(h)}
 }
 let rec=null,listening=false;
 function listen(){
