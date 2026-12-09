@@ -20,7 +20,7 @@ button{font:inherit;cursor:pointer;border:1px solid var(--bd);background:var(--c
 button.main{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:600}
 button.on{outline:2px solid var(--acc)}
 label.sw{display:flex;gap:6px;align-items:center;color:var(--mut);font-size:14px}
-input[type=text]{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:8px;width:100%}
+input[type=text],select{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:8px;width:100%}
 .now{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:14px}
 .now b{font-size:20px}
 #player{margin-top:10px}
@@ -45,6 +45,15 @@ a{color:var(--acc)}
 <main>
 <h1>🎲 Ambiance MJ — Local</h1>
 <p class="sub">Parlez : l’application écoute la table, repère une ambiance et cherche une musique correspondante sur YouTube.</p>
+<div class="key">
+<small>Univers du JDR (change les catégories, les mots déclencheurs et les musiques recherchées)</small>
+<select id="univers">
+<option value="heist">🎲 Braquage moderne (style THE HEIST)</option>
+<option value="fantasy">🏰 Fantasy médiévale</option>
+<option value="moderne">🏙️ Moderne / Thriller urbain</option>
+<option value="postapo">☢️ Post-apocalyptique</option>
+</select>
+</div>
 <div class="key">
 <small>Clé API YouTube Data v3 (recherche en direct). Laissez vide pour utiliser uniquement les musiques pré-choisies.</small>
 <input type="text" id="apikey" placeholder="Collez votre clé API ici">
@@ -88,16 +97,6 @@ const S=[
  c:[[60,64,67],[65,69,72],[67,71,74],[60,64,67]],bs:[0,1,2,1],kk:"x...x...",hh:"..x...x.",sn:"........"}
 ];
 const byId={};S.forEach(s=>{byId[s.id]=s;s._tok=0});
-const SQ={
- casino:"jazz lounge casino instrumental music",
- tension:"dark tense modern stealth heist infiltration thriller instrumental music",
- combat:"modern action thriller gunfight shootout instrumental music",
- poursuite:"car chase modern action thriller instrumental music",
- calme:"calm lofi chill instrumental ambient music",
- victoire:"triumphant heist success modern instrumental music"
-};
-const SQ_EXCL=" -asmr -soundscape -\"sound effects\" -sfx -ambience -whitenoise -talking -gameplay -walkthrough -fantasy -medieval -dnd -\"dungeons and dragons\" -rpg -orchestral -dragon -sword -knight";
-try{const sv=JSON.parse(localStorage.getItem("ambmj-k")||"{}");S.forEach(s=>{if(sv[s.id])s.k=sv[s.id]})}catch(e){}
 const Y=id=>"https://www.youtube.com/watch?v="+id;
 const D={
  casino:["pouMkr18wfw","NIQNvoUcmm4","8kvxT-5MTzc","Rd-ML8zvkEs","QqZ7Ux4Izb8"],
@@ -108,7 +107,54 @@ const D={
  victoire:["74SirwAuMEY","7uOPNZsBxkk","SALjkCjlhwc","5hJLqHKOu3g"]
 };
 for(const k in D)D[k]=D[k].map(Y).join("\n");
-try{const ss=JSON.parse(localStorage.getItem("ambmj-s")||"{}");S.forEach(s=>{s.src=ss[s.id]||D[s.id]||""})}catch(e){S.forEach(s=>{s.src=D[s.id]||""})}
+const UNIVERS={
+ heist:{
+  label:"braquage moderne (style THE HEIST)",
+  casino:{n:"Casino",e:"🎰",k:"casino, roulette, blackjack, croupier, jetons, machines à sous, poker, tapis vert, bunker doré",sq:"jazz lounge casino instrumental music"},
+  tension:{n:"Infiltration",e:"🕶️",k:"alarme, garde, caméra, discret, ventilation, serrure, infiltr, chuchote, ombre, silence, couloir, sans bruit",sq:"dark tense modern stealth heist infiltration thriller instrumental music"},
+  combat:{n:"Combat",e:"🔫",k:"tir, coup de feu, arme, bagarre, attaque, explos, frappe, balle, combat, dégaine, pistolet, fusillade",sq:"modern action thriller gunfight shootout instrumental music"},
+  poursuite:{n:"Poursuite",e:"🚗",k:"poursuite, course, fuite, fuir, voiture, sirène, police, cours, derrière vous, accélère, pneus",sq:"car chase modern action thriller instrumental music"},
+  calme:{n:"Planque / repos",e:"🛋️",k:"planque, repos, appartement, cachette, dormir, café, briefing, plan, préparer, discuter, soir",sq:"calm lofi chill instrumental ambient music"},
+  victoire:{n:"Butin / victoire",e:"💰",k:"butin, coffre-fort, réussi, victoire, argent, billets, lingots, bravo, on a réussi, jackpot",sq:"triumphant heist success modern instrumental music"}
+ },
+ fantasy:{
+  label:"fantasy médiévale",
+  fantasyOk:1,
+  casino:{n:"Taverne / ville",e:"🍺",k:"taverne, auberge, marché, ville, foule, bavardage, bière, tavernier, place du village",sq:"medieval tavern village instrumental music"},
+  tension:{n:"Exploration / danger",e:"🕯️",k:"donjon, ruines, grotte, piège, embuscade, ombre, grogne, créature, danger, obscurité",sq:"dark dungeon exploration tense fantasy instrumental music"},
+  combat:{n:"Combat épique",e:"⚔️",k:"épée, combat, attaque, monstre, dragon, bataille, bouclier, frappe, créature",sq:"epic medieval fantasy battle combat instrumental music"},
+  poursuite:{n:"Poursuite",e:"🐎",k:"poursuite, fuite, cheval, course, chevauchée, s’échapper, derrière vous",sq:"medieval fantasy chase horseback instrumental music"},
+  calme:{n:"Campement / repos",e:"🔥",k:"campement, feu de camp, repos, nuit, dormir, veille, étoiles",sq:"medieval fantasy campfire calm instrumental music"},
+  victoire:{n:"Trésor / victoire",e:"👑",k:"trésor, butin, victoire, triomphe, récompense, gloire, couronne",sq:"triumphant medieval fantasy victory instrumental music"}
+ },
+ moderne:{
+  label:"thriller moderne (hors braquage)",
+  casino:{n:"Quotidien / social",e:"☕",k:"rue, ville, bureau, quotidien, café, bar, restaurant, discussion",sq:"modern urban chill lounge instrumental music"},
+  tension:{n:"Enquête / tension",e:"🔍",k:"enquête, indice, filature, suspect, danger, mystère, soupçon, piste",sq:"tense investigation thriller suspense instrumental music"},
+  combat:{n:"Confrontation",e:"👊",k:"bagarre, combat, duel, affrontement, coup, frappe, bousculade",sq:"modern action fight instrumental music"},
+  poursuite:{n:"Poursuite",e:"🏃",k:"poursuite, course, fuite, courir, derrière vous, rattrape, échappe",sq:"modern chase action thriller instrumental music"},
+  calme:{n:"Calme / intérieur",e:"🛋️",k:"appartement, soir, calme, discussion, maison, chez, repos",sq:"calm modern lofi ambient instrumental music"},
+  victoire:{n:"Succès / résolution",e:"🏆",k:"réussi, victoire, résolu, bravo, gagné, enfin, succès",sq:"triumphant modern uplifting instrumental music"}
+ },
+ postapo:{
+  label:"post-apocalyptique",
+  casino:{n:"Campement / troc",e:"🏚️",k:"campement, troc, survivants, abri, marché noir, communauté",sq:"post apocalyptic settlement calm instrumental music"},
+  tension:{n:"Zone dangereuse",e:"☢️",k:"radiation, contaminé, mutant, danger, zone, ruines, grondement",sq:"dark post apocalyptic tense dangerous instrumental music"},
+  combat:{n:"Combat / survie",e:"🔪",k:"raiders, combat, survie, attaque, pillards, lutte",sq:"post apocalyptic combat survival instrumental music"},
+  poursuite:{n:"Poursuite",e:"🚙",k:"fuite, horde, pourchassé, course, s’échapper, derrière vous",sq:"post apocalyptic chase tense instrumental music"},
+  calme:{n:"Abri / repos",e:"🔥",k:"abri, campement, repos, feu, nuit, veille",sq:"post apocalyptic calm ambient instrumental music"},
+  victoire:{n:"Espoir / victoire",e:"🌅",k:"ressources, espoir, victoire, trouvé, survécu, lumière",sq:"post apocalyptic hopeful triumphant instrumental music"}
+ }
+};
+let curUniverse=localStorage.getItem("ambmj-univers")||"heist";
+const SQ={};
+function loadCustom(){
+ S.forEach(s=>{const o=UNIVERS[curUniverse][s.id];if(o){s.n=o.n;s.e=o.e;s.k=o.k;SQ[s.id]=o.sq}});
+ try{const sv=JSON.parse(localStorage.getItem("ambmj-k-"+curUniverse)||"{}");S.forEach(s=>{if(sv[s.id])s.k=sv[s.id]})}catch(e){}
+ try{const ss=JSON.parse(localStorage.getItem("ambmj-s-"+curUniverse)||"{}");S.forEach(s=>{s.src=(s.id in ss)?ss[s.id]:(curUniverse==="heist"?(D[s.id]||""):"")})}catch(e){S.forEach(s=>{s.src=curUniverse==="heist"?(D[s.id]||""):""})}
+}
+loadCustom();
+function sqExcl(){return " -asmr -soundscape -\"sound effects\" -sfx -ambience -whitenoise -talking -gameplay -walkthrough"+(UNIVERS[curUniverse].fantasyOk?"":" -fantasy -medieval -dnd -\"dungeons and dragons\" -rpg -orchestral -dragon -sword -knight")}
 const norm=s=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[’']/g," ");
 const $=i=>document.getElementById(i);
 let ctx,master,cur=null,vol=.6,lastSwitch=0,win=[],noiseBuf;
@@ -182,7 +228,7 @@ async function aiDecide(){
  if(!text)return;
  const cats=S.map(s=>s.id+" — "+s.n+" (ex: "+s.k.split(",").slice(0,5).join(",")+")").join("\n");
  const ids=S.map(s=>s.id).join(", ");
- const prompt="Tu choisis la musique d'ambiance d'une partie de jeu de rôle (THE HEIST) à partir de ce que dit le maître du jeu.\nCatégories possibles :\n"+cats+"\naucun — aucune ambiance particulière ne ressort, garder la musique actuelle\n\nDernières phrases prononcées à table :\n\"\"\""+text+"\"\"\"\n\nRéponds uniquement par un seul mot parmi : "+ids+", aucun. Aucune explication, aucune ponctuation.";
+ const prompt="Tu choisis la musique d'ambiance d'une partie de jeu de rôle (univers : "+UNIVERS[curUniverse].label+") à partir de ce que dit le maître du jeu.\nCatégories possibles :\n"+cats+"\naucun — aucune ambiance particulière ne ressort, garder la musique actuelle\n\nDernières phrases prononcées à table :\n\"\"\""+text+"\"\"\"\n\nRéponds uniquement par un seul mot parmi : "+ids+", aucun. Aucune explication, aucune ponctuation.";
  $("live").textContent="🤖 Analyse de la scène…";
  try{
   const r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(geminiModel)+":generateContent?key="+encodeURIComponent(geminiKey),{
@@ -203,13 +249,15 @@ function parseISODuration(s){
  return(+m[1]||0)*3600+(+m[2]||0)*60+(+m[3]||0);
 }
 async function searchYouTube(sc){
- const q=(SQ[sc.id]||sc.k.split(",").slice(0,3).join(" ")+" instrumental music")+SQ_EXCL;
+ const q=(SQ[sc.id]||sc.k.split(",").slice(0,3).join(" ")+" instrumental music")+sqExcl();
  const base="https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoCategoryId=10&videoDuration=long&relevanceLanguage=en&maxResults=10&q="+encodeURIComponent(q)+"&key="+encodeURIComponent(apiKey);
  const r=await fetch(base);
  const d=await r.json();
  if(d.error)throw new Error(d.error.message||"Erreur API");
- const bad=/asmr|sound ?effect|sfx|soundscape|white ?noise|bruitage|gameplay|walkthrough|footsteps|rain sounds?|ambience(?! music)|fantasy|medieval|dungeons?( and)? dragons|d&d|\bdnd\b|\brpg\b|orchestral|dragon|knight|wizard/i;
- const ids=(d.items||[]).filter(it=>it.id&&it.id.videoId&&!bad.test(it.snippet&&it.snippet.title||"")).map(it=>it.id.videoId);
+ const bad=/asmr|sound ?effect|sfx|soundscape|white ?noise|bruitage|gameplay|walkthrough|footsteps|rain sounds?|ambience(?! music)/i;
+ const badFantasy=/fantasy|medieval|dungeons?( and)? dragons|d&d|\bdnd\b|\brpg\b|orchestral|dragon|knight|wizard/i;
+ const fOk=UNIVERS[curUniverse].fantasyOk;
+ const ids=(d.items||[]).filter(it=>{const t=(it.snippet&&it.snippet.title)||"";return it.id&&it.id.videoId&&!bad.test(t)&&(fOk||!badFantasy.test(t))}).map(it=>it.id.videoId);
  if(!ids.length)throw new Error("Aucun résultat musical pertinent");
  const r2=await fetch("https://www.googleapis.com/youtube/v3/videos?part=contentDetails&id="+ids.join(",")+"&key="+encodeURIComponent(apiKey));
  const d2=await r2.json();
@@ -379,26 +427,39 @@ $("go").onclick=()=>{
 $("stop").onclick=silence;
 $("vol").oninput=e=>{vol=+e.target.value;if(master)master.gain.value=vol};
 $("sim").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.value.trim()){init();ctx.resume();feed(e.target.value.trim(),true);e.target.value=""}});
-$("grid").innerHTML=S.map(s=>`<div class="card" data-id="${s.id}"><h3>${s.e} ${s.n}</h3>
+function buildGrid(){
+ $("grid").innerHTML=S.map(s=>`<div class="card" data-id="${s.id}"><h3>${s.e} ${s.n}</h3>
 <button data-play="${s.id}">▶ Lancer</button>
 <small>Mots déclencheurs</small><input type="text" data-k="${s.id}" value="${s.k}">
 <small>Liens YouTube / Spotify (un par ligne)</small><textarea data-s="${s.id}" rows="3" placeholder="Un lien par ligne : un est tiré au sort à chaque scène" style="width:100%;font:inherit;font-size:13px;color:var(--fg);background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:6px">${s.src||""}</textarea><div class="file"><a href="https://www.youtube.com/results?search_query=${encodeURIComponent(s.k.split(",").slice(0,2).join(" ")+" musique d’ambiance")}" target="_blank" rel="noopener">🔎 Chercher sur YouTube</a> · <a href="https://open.spotify.com/search/${encodeURIComponent(s.k.split(",").slice(0,2).join(" ")+" ambiance")}" target="_blank" rel="noopener">🔎 Spotify</a></div>
 <small>Ou mon propre fichier (optionnel)</small><input type="file" class="file" accept="audio/*" data-f="${s.id}"></div>`).join("");
-document.querySelectorAll("[data-play]").forEach(b=>b.onclick=()=>play(b.dataset.play));
-document.querySelectorAll("[data-s]").forEach(i=>i.onchange=()=>{
- byId[i.dataset.s].src=i.value.trim();
- try{const o={};S.forEach(s=>o[s.id]=s.src||"");localStorage.setItem("ambmj-s",JSON.stringify(o))}catch(e){}
- if(cur&&cur.id===i.dataset.s){const id=cur.id;cur.stop();cur.g.disconnect();cur=null;play(id)}
-});
-document.querySelectorAll("[data-k]").forEach(i=>i.onchange=()=>{
- byId[i.dataset.k].k=i.value;
- try{const o={};S.forEach(s=>o[s.id]=s.k);localStorage.setItem("ambmj-k",JSON.stringify(o))}catch(e){}
-});
-document.querySelectorAll("[data-f]").forEach(i=>i.onchange=()=>{
- const f=i.files[0];if(!f)return;
- byId[i.dataset.f].url=URL.createObjectURL(f);
- if(cur&&cur.id===i.dataset.f){const id=cur.id;cur.stop();cur.g.disconnect();cur=null;play(id)}
-});
+ document.querySelectorAll("[data-play]").forEach(b=>b.onclick=()=>play(b.dataset.play));
+ document.querySelectorAll("[data-s]").forEach(i=>i.onchange=()=>{
+  byId[i.dataset.s].src=i.value.trim();
+  try{const key="ambmj-s-"+curUniverse;const o=JSON.parse(localStorage.getItem(key)||"{}");o[i.dataset.s]=i.value.trim();localStorage.setItem(key,JSON.stringify(o))}catch(e){}
+  if(cur&&cur.id===i.dataset.s){const id=cur.id;cur.stop();cur.g.disconnect();cur=null;play(id)}
+ });
+ document.querySelectorAll("[data-k]").forEach(i=>i.onchange=()=>{
+  byId[i.dataset.k].k=i.value;
+  try{const key="ambmj-k-"+curUniverse;const o=JSON.parse(localStorage.getItem(key)||"{}");o[i.dataset.k]=i.value;localStorage.setItem(key,JSON.stringify(o))}catch(e){}
+ });
+ document.querySelectorAll("[data-f]").forEach(i=>i.onchange=()=>{
+  const f=i.files[0];if(!f)return;
+  byId[i.dataset.f].url=URL.createObjectURL(f);
+  if(cur&&cur.id===i.dataset.f){const id=cur.id;cur.stop();cur.g.disconnect();cur=null;play(id)}
+ });
+}
+buildGrid();
+$("univers").value=curUniverse;
+$("univers").onchange=e=>{
+ curUniverse=e.target.value;localStorage.setItem("ambmj-univers",curUniverse);
+ loadCustom();
+ silence();
+ win=[];transcriptBuf=[];
+ S.forEach(s=>{s.cache=null;s.lastId=null});
+ buildGrid();
+ $("live").textContent="Univers changé : "+UNIVERS[curUniverse].label;
+};
 </script>
 </body>
 </html>
