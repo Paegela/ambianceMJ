@@ -313,6 +313,18 @@ function destroyYtCur(ms){
  if(!ytCur)return;const old=ytCur;ytCur=null;
  fadeVol(old.player,100,0,ms||2500,()=>{try{old.player.destroy()}catch(e){}old.div.remove()});
 }
+function showSoundBtn(player){
+ let b=document.getElementById("soundbtn");
+ if(!b){
+  b=document.createElement("button");b.id="soundbtn";b.textContent="🔊 Activer le son";
+  b.style.cssText="position:absolute;bottom:8px;right:8px;z-index:5;padding:6px 10px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--fg);font:inherit;font-size:13px;cursor:pointer";
+  $("player").appendChild(b);
+ }
+ b.style.display="";
+ b.onclick=()=>{try{player.unMute();player.setVolume(100)}catch(e){};b.style.display="none"};
+ setTimeout(()=>{try{if(!player.isMuted()&&player.getVolume()>0)b.style.display="none"}catch(e){}},2000);
+}
+function hideSoundBtn(){const b=document.getElementById("soundbtn");if(b)b.remove()}
 function playYtVideo(vid,start){
  const prev=ytCur;ytCur=null;
  const div=document.createElement("div");
@@ -320,11 +332,13 @@ function playYtVideo(vid,start){
  $("player").style.cssText="position:relative;height:220px;margin-top:10px";
  $("player").appendChild(div);
  ytApiReady(()=>{
-  new YT.Player(div,{height:"220",width:"100%",videoId:vid,playerVars:{autoplay:1,start:start||0,controls:0,modestbranding:1,rel:0,playsinline:1,loop:1,playlist:vid},
+  new YT.Player(div,{height:"220",width:"100%",videoId:vid,playerVars:{autoplay:1,mute:1,start:start||0,controls:0,modestbranding:1,rel:0,playsinline:1,loop:1,playlist:vid},
    events:{onReady:(e)=>{
-    e.target.setVolume(0);e.target.playVideo();
+    e.target.mute();e.target.playVideo();
     ytCur={player:e.target,div};
+    try{e.target.unMute();e.target.setVolume(0)}catch(err){}
     fadeVol(e.target,0,100,3500);
+    showSoundBtn(e.target);
     if(prev)fadeVol(prev.player,100,0,3500,()=>{try{prev.player.destroy()}catch(e2){}prev.div.remove()});
    }}
   });
@@ -364,7 +378,7 @@ async function play(id){
 function silence(){
  if(!cur)return;const old=cur;cur=null;
  old.g.gain.setTargetAtTime(0,ctx.currentTime,.8);
- destroyYtCur(2500);
+ destroyYtCur(2500);hideSoundBtn();
  setTimeout(()=>{old.stop();old.g.disconnect()},3000);show();
 }
 function show(){
